@@ -1,0 +1,15 @@
+# Run Caddy on the host; replace with your domain and point its DNS to your server.
+relay.example.com {
+    handle /api/login {
+        request_body {
+            max_size 16KB
+        }
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle {
+        request_body {
+            max_size 2GB
+        }
+        reverse_proxy 127.0.0.1:8000
+    }
+}

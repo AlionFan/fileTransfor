@@ -1,0 +1,19 @@
+services:
+  relay:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      RELAY_USERNAME: ${RELAY_USERNAME:-admin}
+      RELAY_PASSWORD: ${RELAY_PASSWORD:?Set RELAY_PASSWORD in .env}
+      RELAY_DATA: /data
+      RELAY_MAX_FILE_BYTES: ${RELAY_MAX_FILE_BYTES:-2147483648}
+      RELAY_QUOTA_BYTES: ${RELAY_QUOTA_BYTES:-10737418240}
+    volumes:
+      - relay-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  relay-data:

@@ -1,0 +1,43 @@
+services:
+  relay:
+    build: ./server
+    container_name: filetransfor-relay
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RELAY_DATA: /data
+    volumes:
+      - relay-data:/data
+    ports:
+      - "127.0.0.1:8008:8000"
+    networks:
+      - coolify
+    mem_limit: 512m
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.filetransfor-http.rule: Host(`filetransfor.joybeat.cn`)
+      traefik.http.routers.filetransfor-http.entrypoints: http
+      traefik.http.routers.filetransfor-http.middlewares: filetransfor-https
+      traefik.http.routers.filetransfor-http.service: filetransfor
+      traefik.http.middlewares.filetransfor-https.redirectscheme.scheme: https
+      traefik.http.middlewares.filetransfor-https.redirectscheme.permanent: "true"
+      traefik.http.routers.filetransfor.rule: Host(`filetransfor.joybeat.cn`)
+      traefik.http.routers.filetransfor.entrypoints: https
+      traefik.http.routers.filetransfor.service: filetransfor
+      traefik.http.routers.filetransfor.tls: "true"
+      traefik.http.routers.filetransfor.tls.certresolver: letsencrypt
+      traefik.http.services.filetransfor.loadbalancer.server.port: "8000"
+volumes:
+  relay-data:
+networks:
+  coolify:
+    external: true
