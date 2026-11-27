@@ -10,34 +10,44 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'desktop_hub.dart';
 import 'relay.dart';
+
+part 'mac_workspace.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const RelayApp());
+  runApp(RelayApp(enableDesktopHub: Platform.isMacOS));
 }
 
 class RelayApp extends StatelessWidget {
-  const RelayApp({super.key});
+  const RelayApp({super.key, this.enableDesktopHub = false});
+  final bool enableDesktopHub;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'FileRelay',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff286458)),
-      scaffoldBackgroundColor: const Color(0xfff6f8f7),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-      useMaterial3: true,
-    ),
-    home: const RelayHome(),
+    theme: enableDesktopHub
+        ? _macTheme(Brightness.light)
+        : ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xff286458),
+            ),
+            scaffoldBackgroundColor: const Color(0xfff6f8f7),
+            inputDecorationTheme: const InputDecorationTheme(
+              border: OutlineInputBorder(),
+            ),
+            useMaterial3: true,
+          ),
+    darkTheme: enableDesktopHub ? _macTheme(Brightness.dark) : null,
+    home: RelayHome(enableDesktopHub: enableDesktopHub),
   );
 }
 
 class RelayHome extends StatefulWidget {
-  const RelayHome({super.key, this.controller});
+  const RelayHome({super.key, this.controller, this.enableDesktopHub = false});
   final Relay? controller;
+  final bool enableDesktopHub;
   @override
   State<RelayHome> createState() => _RelayHomeState();
 }
@@ -49,12 +59,15 @@ class _RelayHomeState extends State<RelayHome> {
   final password = TextEditingController();
   final device = TextEditingController();
   final clipboard = TextEditingController();
+  DesktopHub? desktopHub;
   bool busy = false;
+  bool showMacClipboard = false;
 
   @override
   void initState() {
     super.initState();
     relay.addListener(_update);
+    if (widget.enableDesktopHub) desktopHub = DesktopHub(relay);
     unawaited(
       relay.initialize().then((_) {
         if (!mounted) return;
@@ -67,6 +80,10 @@ class _RelayHomeState extends State<RelayHome> {
 
   void _update() {
     if (mounted) setState(() {});
+  }
+
+  void updateMacDestination(bool isClipboard) {
+    setState(() => showMacClipboard = isClipboard);
   }
 
   void message(String text) {
@@ -178,6 +195,7 @@ class _RelayHomeState extends State<RelayHome> {
 
   @override
   void dispose() {
+    desktopHub?.dispose();
     relay.removeListener(_update);
     relay.dispose();
     for (final controller in [server, user, password, device, clipboard]) {
@@ -188,6 +206,7 @@ class _RelayHomeState extends State<RelayHome> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.enableDesktopHub) return macWindow();
     return Scaffold(
       appBar: AppBar(
         title: const Text('FileRelay'),
@@ -226,10 +245,13 @@ class _RelayHomeState extends State<RelayHome> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.devices, size: 56, color: Color(0xff286458)),
+            if (widget.enableDesktopHub)
+              Center(child: _macMark(context, size: 56))
+            else
+              const Icon(Icons.devices, size: 56, color: Color(0xff286458)),
             const SizedBox(height: 20),
             Text(
-              '让文件在设备间流动',
+              widget.enableDesktopHub ? '连接 FileRelay' : '让文件在设备间流动',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
@@ -477,7 +499,9 @@ class _RelayHomeState extends State<RelayHome> {
       constraints: const BoxConstraints(maxHeight: 200),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xffeef3f1),
+        color: widget.enableDesktopHub
+            ? Theme.of(context).colorScheme.surfaceContainerLow
+            : const Color(0xffeef3f1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: SingleChildScrollView(

@@ -87,6 +87,44 @@ void main() {
     });
   }
 
+  for (final width in [480.0, 960.0]) {
+    testWidgets(
+      'Mac workspace keeps files and clipboard reachable at ${width.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 680);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        const channel = MethodChannel('file_relay/desktop_hub');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final calls = <String>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RelayHome(controller: PreviewRelay(), enableDesktopHub: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('旅行计划.pdf'), findsOneWidget);
+        expect(find.byTooltip('下载 旅行计划.pdf'), findsOneWidget);
+        await tester.tap(find.byTooltip('打开 HuB'));
+        await tester.pumpAndSettle();
+        expect(calls, contains('show'));
+
+        await tester.tap(find.widgetWithText(TextButton, '剪贴板'));
+        await tester.pumpAndSettle();
+        expect(find.text('接收至本机剪贴板'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets('Render desktop preview when requested', (tester) async {
     if (Platform.environment['RELAY_RENDER_PREVIEW'] != '1') return;
     tester.view.physicalSize = const Size(1100, 900);

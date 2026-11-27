@@ -32,7 +32,12 @@ class RelayFile {
 }
 
 class Relay extends ChangeNotifier with WidgetsBindingObserver {
-  final _storage = const FlutterSecureStorage();
+  final _storage = const FlutterSecureStorage(
+    mOptions: MacOsOptions(
+      accountName: 'cn.joybeat.fileRelay.sessions',
+      usesDataProtectionKeychain: false,
+    ),
+  );
   final _http = http.Client();
   SharedPreferences? _prefs;
   String baseUrl = '', device = '', username = '';
